@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data, models, logs (never commit)
+data/
+checkpoints/
+logs/
+*.pth
+*.pt
+
+# Secrets
+.env
+kaggle.json
+access_token
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

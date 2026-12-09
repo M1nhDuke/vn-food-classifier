@@ -1,0 +1,33 @@
+seed: 42
+
+paths:
+  data_dir: data/30VNFoods
+  splits_dir: data/splits          # train.csv / val.csv / test.csv (path,label)
+  checkpoint_dir: checkpoints
+  reports_dir: reports
+  log_dir: logs
+
+data:
+  img_size: 224
+  val_ratio: 0.15
+  test_ratio: 0.15
+  num_workers: 4
+
+model:
+  name: efficientnet_b0            # or convnext_tiny / resnet50
+  pretrained: true
+  drop_rate: 0.2
+
+train:
+  batch_size: 64
+  amp: true
+  label_smoothing: 0.1
+  weight_decay: 0.05
+  warmup_epochs: 1
+  patience: 5                      # early stopping on val macro-F1
+  stage1:                          # frozen backbone, head only
+    epochs: 3
+    lr: 1.0e-3
+  stage2:                          # full fine-tune
+    epochs: 25
+    lr: 2.0e-4
