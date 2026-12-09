@@ -9,7 +9,7 @@ paths:
 
 data:
   img_size: 224
-  num_workers: 8
+  num_workers: 4                   # 8 is faster but got the run killed for low RAM on a 32 GB laptop
 
 model:
   name: resnet50
