@@ -1,16 +1,14 @@
 seed: 42
 
 paths:
-  data_dir: data/30VNFoods
-  splits_dir: data/splits          # train.csv / val.csv / test.csv (path,label)
+  data_dir: data/30VNFoods         # official split: Images/{Train,Validate,Test}/<class>/
+  splits_dir: data/splits          # train/val/test.csv (path,label,width,height), built by `python -m src.dataset`
   checkpoint_dir: checkpoints
   reports_dir: reports
   log_dir: logs
 
 data:
   img_size: 224
-  val_ratio: 0.15
-  test_ratio: 0.15
   num_workers: 4
 
 model:
