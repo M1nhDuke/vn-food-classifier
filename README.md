@@ -1,5 +1,7 @@
 # 🍜 vn-food-classifier
 
+This is a personal project for the course "From Poc to Prod", part of the module "Advanced ML", MDE5, EPF École d'ingénieur, Montpellier campus, France
+
 **Vietnamese food recognition from images.** Upload or take a photo of a dish and get the dish name, a confidence
 score and the top-3 predictions, for 30 Vietnamese dishes (Phở, Bánh mì, Bún bò Huế, Cơm tấm, …).
 
