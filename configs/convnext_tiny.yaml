@@ -1,0 +1,31 @@
+seed: 42
+
+paths:
+  data_dir: data/30VNFoods         # official split: Images/{Train,Validate,Test}/<class>/
+  splits_dir: data/splits          # train/val/test.csv (path,label,width,height), built by `python -m src.dataset`
+  checkpoint_dir: checkpoints/convnext_tiny
+  reports_dir: reports/compare/convnext_tiny
+  log_dir: logs
+
+data:
+  img_size: 224
+  num_workers: 8
+
+model:
+  name: convnext_tiny
+  pretrained: true
+  drop_rate: 0.2
+
+train:
+  batch_size: 64
+  amp: true
+  label_smoothing: 0.1
+  weight_decay: 0.05
+  warmup_epochs: 1
+  patience: 5                      # early stopping on val macro-F1
+  stage1:                          # frozen backbone, head only
+    epochs: 3
+    lr: 1.0e-3
+  stage2:                          # full fine-tune
+    epochs: 25
+    lr: 2.0e-4

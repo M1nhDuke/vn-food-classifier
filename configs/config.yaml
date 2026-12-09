@@ -9,7 +9,7 @@ paths:
 
 data:
   img_size: 224
-  num_workers: 4
+  num_workers: 8
 
 model:
   name: efficientnet_b0            # or convnext_tiny / resnet50

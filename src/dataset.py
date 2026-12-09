@@ -87,9 +87,21 @@ class FoodDataset(Dataset):
         return len(self.paths)
 
     def __getitem__(self, i: int) -> tuple[torch.Tensor, int]:
-        with Image.open(self.paths[i]) as im:
-            img = im.convert("RGB")
+        img = self._load(self.paths[i])
         return (self.transform(img) if self.transform else img), self.targets[i]
+
+    @staticmethod
+    def _load(path: Path) -> Image.Image:
+        # All images pass a full decode in build_split_csvs, but on Windows a read occasionally fails
+        # transiently ("broken data stream", not reproducible). Retry once; a persistent failure still raises.
+        for attempt in (1, 2):
+            try:
+                with Image.open(path) as im:
+                    return im.convert("RGB")
+            except OSError as e:
+                if attempt == 2:
+                    raise OSError(f"Cannot read image {path}: {e}") from e
+                log.warning("Transient read error on %s (%s), retrying", path, e)
 
 
 def get_class_names(splits_dir: str | Path) -> list[str]:
