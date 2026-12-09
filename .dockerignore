@@ -1,0 +1,10 @@
+.venv/
+data/
+checkpoints/
+logs/
+hub_upload/
+notebooks/
+reports/
+.env
+**/__pycache__/
+.pytest_cache/
