@@ -8,8 +8,9 @@ model published on the **Hugging Face Hub**.
 
 [![Model on HF](https://img.shields.io/badge/🤗%20Model-M1nhDuke%2Fvn--food--classifier-yellow)](https://huggingface.co/M1nhDuke/vn-food-classifier)
 
-<!-- TODO: replace with a screenshot / GIF of the Streamlit app -->
-![Demo](reports/demo.png)
+![Streamlit demo: a photo of phở is recognized as Phở with 89.3% confidence, with a top-3 bar chart](reports/demo.png)
+
+*The Streamlit UI calling the FastAPI service (a test-set image of phở; 89.3% confidence, top-3: Phở, Bún bò Huế, Hủ tiếu).*
 
 ## Architecture
 

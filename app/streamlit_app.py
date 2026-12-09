@@ -110,5 +110,6 @@ with col_res:
 
     st.markdown("#### Top 3 predictions")
     df = pd.DataFrame(result["top_k"]).set_index("display_name")[["confidence"]]
-    st.bar_chart(df, horizontal=True, x_label="Confidence", y_label="")
+    # In horizontal mode x_label names the category axis, y_label the value axis.
+    st.bar_chart(df, horizontal=True, sort="-confidence", x_label="", y_label="Confidence")
     st.caption(f"Inference time: {result['inference_time_ms']:.1f} ms")
