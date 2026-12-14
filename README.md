@@ -27,7 +27,7 @@ flowchart LR
 ```
 
 The model is loaded **once** at API startup (FastAPI `lifespan`). The Streamlit app never touches the model; it only
-talks to the API over HTTP (`API_URL`).
+talks to the API over HTTP (`API_URL`). In deployment both run in one container (see *Deploy on Render*).
 
 ## Dataset
 
@@ -95,6 +95,7 @@ vn-food-classifier/
 ├── notebooks/01_eda.ipynb
 ├── scripts/
 │   ├── download_data.sh    # Kaggle download
+│   ├── start.sh            # container entrypoint: API on :8000 + Streamlit on $PORT
 │   └── push_to_hub.py      # upload model + model card to HF Hub
 ├── src/
 │   ├── config.py       # loads config.yaml
@@ -106,14 +107,14 @@ vn-food-classifier/
 │   ├── inference.py    # Predictor (shared by API and model card snippet)
 │   └── utils.py        # seeding, logging, metrics
 ├── api/                # FastAPI app + Pydantic schemas
-├── app/                # Streamlit UI
+├── app/                # Streamlit UI (+ images.py: upload downscaling)
 ├── tests/              # pytest: dataset, Predictor, API
 ├── reports/            # metrics.json, confusion matrix, curves, EDA figures
 ├── requirements.txt      # full dev/training environment
-├── requirements-api.txt  # API runtime only (Docker / Render)
-├── requirements-ui.txt   # Streamlit runtime only (Render)
-├── Dockerfile
-└── render.yaml           # Render Blueprint (API + UI)
+├── requirements-api.txt  # API runtime deps (Docker image)
+├── requirements-ui.txt   # UI runtime deps (Docker image)
+├── Dockerfile            # one image: API + UI (scripts/start.sh)
+└── render.yaml           # Render Blueprint (one free web service)
 ```
 
 ## Setup
@@ -186,33 +187,30 @@ Interactive docs: http://localhost:8000/docs. To load the model from the Hub ins
 streamlit run app/streamlit_app.py     # uses API_URL, default http://localhost:8000
 ```
 
-### Docker (API, CPU)
+### Docker (API + UI in one container)
 
 ```bash
-docker build -t vn-food-api .
-docker run -p 8000:8000 vn-food-api                                                         # model from the Hub
-docker run -p 8000:8000 -e MODEL_SOURCE=local -v ./checkpoints:/app/checkpoints vn-food-api  # local checkpoint
+docker build -t vn-food .
+docker run -p 8501:8501 -p 8000:8000 vn-food     # UI: http://localhost:8501, API docs: http://localhost:8000/docs
 ```
 
-The image installs only the API's runtime deps (`requirements-api.txt`, CPU PyTorch) and listens on `$PORT`
-(default 8000).
+[`scripts/start.sh`](scripts/start.sh) starts FastAPI on port 8000 and Streamlit on `$PORT` (default 8501); the UI
+calls the API at `API_URL=http://127.0.0.1:8000`. If either process exits, the container stops so the host restarts
+it. The model checkpoint is downloaded from the Hugging Face Hub at startup (`MODEL_SOURCE=hub`).
 
-### Deploy on Render (free plan)
+### Deploy on Render (one free web service)
 
-[`render.yaml`](render.yaml) is a Render Blueprint for two free web services:
+[`render.yaml`](render.yaml) defines a single free **Docker** web service. Render routes its public URL to Streamlit
+(`$PORT`); the API is only reachable inside the container. Use **New → Blueprint** with this repo, or an existing
+Docker web service on this repo with **Health Check Path** `/_stcore/health`.
 
-| Service | Runtime | What it runs |
-|---|---|---|
-| `vn-food-classifier-api` | Docker | FastAPI + model; checkpoint downloaded from the HF Hub at startup (`MODEL_SOURCE=hub`) |
-| `vn-food-classifier-ui` | Python 3.12 | Streamlit (`requirements-ui.txt`, no PyTorch), calling the API at `API_URL` |
+Fitting both processes in the free plan's 512 MB took three measures: the API imports nothing beyond
+torch/timm/FastAPI; the UI decodes uploads at most 1024 px (`app/images.py`) and draws the top-3 chart in plain HTML
+instead of `st.bar_chart` (which loads pandas/pyarrow/altair, ~100 MB); uploads are capped at 10 MB / 50 MP.
 
-1. Push the repo to GitHub, then in Render: **New → Blueprint**, select the repo and apply.
-2. When the API is live, check that its URL is `https://vn-food-classifier-api.onrender.com`. If Render added a
-   suffix (because the name is taken), set the UI service's `API_URL` env var to the real URL and redeploy the UI.
-
-Tested locally under free-tier limits (512 MB RAM, 0.1 CPU): the API uses about 350 MB, starts in about 45 s and
-answers in about 0.2 s per photo (a few seconds for very large ones). Free services sleep after 15 minutes without
-traffic; the first request afterwards takes about a minute while the API wakes up. The UI waits up to 90 s for it.
+Tested locally with the free-tier limits (512 MB RAM, 0.1 CPU): about 350 MB at idle, 430–470 MB after 8–24 uploads
+through the UI, no out-of-memory kill; ready about 50 s after start; about 0.2 s per prediction. Free services sleep
+after 15 minutes without traffic, and the first visit afterwards takes about a minute.
 
 ### 6. Tests
 

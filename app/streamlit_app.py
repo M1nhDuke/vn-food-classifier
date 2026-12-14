@@ -2,14 +2,15 @@
 
 Run: streamlit run app/streamlit_app.py
 """
+import html
 import io
 import os
 
-import pandas as pd
 import requests
 import streamlit as st
 from dotenv import load_dotenv
-from PIL import Image
+
+from images import shrink  # app/ is on sys.path when run via `streamlit run app/streamlit_app.py`
 
 load_dotenv()
 API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
@@ -29,6 +30,20 @@ def api_get(path: str) -> dict | None:
         return r.json()
     except requests.RequestException:
         return None
+
+
+def top_k_bars(top_k: list[dict]) -> str:
+    """Horizontal bar chart as plain HTML. st.bar_chart pulls in pandas/pyarrow/altair (~100 MB),
+    which doesn't fit next to the API in one 512 MB free instance."""
+    rows = "".join(
+        f"<div style='display:flex;align-items:center;gap:10px;margin:6px 0'>"
+        f"<div style='width:9.5em;text-align:right'>{html.escape(p['display_name'])}</div>"
+        f"<div style='flex:1;background:#eeeeee;border-radius:4px;height:16px'>"
+        f"<div style='width:{p['confidence'] * 100:.1f}%;background:#257de0;height:100%;border-radius:4px'></div></div>"
+        f"<div style='width:3.5em;font-variant-numeric:tabular-nums'>{p['confidence']:.1%}</div></div>"
+        for p in sorted(top_k, key=lambda p: p["confidence"], reverse=True)
+    )
+    return f"<div role='list' aria-label='Top predictions'>{rows}</div>"
 
 
 def call_predict(data: bytes, filename: str, mime: str) -> tuple[dict | None, str | None]:
@@ -89,14 +104,21 @@ if image_file is None:
     st.info("👆 Upload or take a photo to get started.")
     st.stop()
 
-data = image_file.getvalue()
+try:
+    image = shrink(image_file.getvalue())
+except ValueError as e:
+    st.error(str(e))
+    st.stop()
+buf = io.BytesIO()
+image.save(buf, format="JPEG", quality=90)
+
 col_img, col_res = st.columns([1, 1], gap="large")
 with col_img:
-    st.image(Image.open(io.BytesIO(data)), caption="Input image", use_container_width=True)
+    st.image(image, caption="Input image", use_container_width=True)
 
 with col_res:
     with st.spinner("Recognizing..."):
-        result, error = call_predict(data, image_file.name or "camera.jpg", image_file.type or "image/jpeg")
+        result, error = call_predict(buf.getvalue(), "image.jpg", "image/jpeg")
     if error:
         st.error(error)
         st.stop()
@@ -109,7 +131,5 @@ with col_res:
         st.warning("⚠️ Low confidence (< 50%). The photo may be unclear, or the dish may not be one of the 30 supported dishes.")
 
     st.markdown("#### Top 3 predictions")
-    df = pd.DataFrame(result["top_k"]).set_index("display_name")[["confidence"]]
-    # In horizontal mode x_label names the category axis, y_label the value axis.
-    st.bar_chart(df, horizontal=True, sort="-confidence", x_label="", y_label="Confidence")
+    st.markdown(top_k_bars(result["top_k"]), unsafe_allow_html=True)
     st.caption(f"Inference time: {result['inference_time_ms']:.1f} ms")
