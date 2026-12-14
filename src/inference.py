@@ -8,7 +8,7 @@ from typing import Any
 import torch
 from PIL import Image
 
-from src.dataset import build_transforms
+from src.transforms import build_transforms
 from src.model import build_model
 
 ROOT = Path(__file__).resolve().parents[1]

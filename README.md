@@ -98,7 +98,8 @@ vn-food-classifier/
 │   └── push_to_hub.py      # upload model + model card to HF Hub
 ├── src/
 │   ├── config.py       # loads config.yaml
-│   ├── dataset.py      # split CSVs, Dataset, DataLoaders, transforms
+│   ├── dataset.py      # split CSVs, Dataset, DataLoaders
+│   ├── transforms.py   # train/eval image transforms (shared with inference)
 │   ├── model.py        # build_model() via timm, backbone freezing
 │   ├── train.py        # two-stage training loop, checkpoints, curves
 │   ├── evaluate.py     # test metrics, report, confusion matrix, latency
@@ -108,7 +109,11 @@ vn-food-classifier/
 ├── app/                # Streamlit UI
 ├── tests/              # pytest: dataset, Predictor, API
 ├── reports/            # metrics.json, confusion matrix, curves, EDA figures
-└── requirements.txt
+├── requirements.txt      # full dev/training environment
+├── requirements-api.txt  # API runtime only (Docker / Render)
+├── requirements-ui.txt   # Streamlit runtime only (Render)
+├── Dockerfile
+└── render.yaml           # Render Blueprint (API + UI)
 ```
 
 ## Setup
@@ -185,9 +190,29 @@ streamlit run app/streamlit_app.py     # uses API_URL, default http://localhost:
 
 ```bash
 docker build -t vn-food-api .
-docker run -p 8000:8000 -v ./checkpoints:/app/checkpoints vn-food-api   # local checkpoint
-docker run -p 8000:8000 -e MODEL_SOURCE=hub vn-food-api                 # download from the Hub
+docker run -p 8000:8000 vn-food-api                                                         # model from the Hub
+docker run -p 8000:8000 -e MODEL_SOURCE=local -v ./checkpoints:/app/checkpoints vn-food-api  # local checkpoint
 ```
+
+The image installs only the API's runtime deps (`requirements-api.txt`, CPU PyTorch) and listens on `$PORT`
+(default 8000).
+
+### Deploy on Render (free plan)
+
+[`render.yaml`](render.yaml) is a Render Blueprint for two free web services:
+
+| Service | Runtime | What it runs |
+|---|---|---|
+| `vn-food-classifier-api` | Docker | FastAPI + model; checkpoint downloaded from the HF Hub at startup (`MODEL_SOURCE=hub`) |
+| `vn-food-classifier-ui` | Python 3.12 | Streamlit (`requirements-ui.txt`, no PyTorch), calling the API at `API_URL` |
+
+1. Push the repo to GitHub, then in Render: **New → Blueprint**, select the repo and apply.
+2. When the API is live, check that its URL is `https://vn-food-classifier-api.onrender.com`. If Render added a
+   suffix (because the name is taken), set the UI service's `API_URL` env var to the real URL and redeploy the UI.
+
+Tested locally under free-tier limits (512 MB RAM, 0.1 CPU): the API uses about 350 MB, starts in about 45 s and
+answers in about 0.2 s per photo (a few seconds for very large ones). Free services sleep after 15 minutes without
+traffic; the first request afterwards takes about a minute while the API wakes up. The UI waits up to 90 s for it.
 
 ### 6. Tests
 

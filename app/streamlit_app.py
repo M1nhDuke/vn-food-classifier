@@ -35,7 +35,7 @@ def call_predict(data: bytes, filename: str, mime: str) -> tuple[dict | None, st
     """POST the image to /predict. Returns (result, error_message)."""
     try:
         r = requests.post(f"{API_URL}/predict", params={"top_k": 3},
-                          files={"file": (filename, data, mime)}, timeout=30)
+                          files={"file": (filename, data, mime)}, timeout=90)  # a sleeping free Render API needs ~1 min to wake
     except requests.ConnectionError:
         return None, f"Cannot reach the API at {API_URL}. Make sure the FastAPI server is running."
     except requests.Timeout:

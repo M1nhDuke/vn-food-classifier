@@ -14,31 +14,15 @@ import pandas as pd
 import torch
 from PIL import Image
 from torch.utils.data import DataLoader, Dataset
-from torchvision import transforms as T
 
 from src.config import DEFAULT_CONFIG, load_config
+from src.transforms import IMAGENET_MEAN, IMAGENET_STD, build_transforms  # noqa: F401  (re-exported)
 from src.utils import get_logger
 
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
 SPLIT_DIRS = {"train": "Train", "val": "Validate", "test": "Test"}
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 log = get_logger(__name__)
-
-
-def build_transforms(img_size: int, train: bool) -> T.Compose:
-    """Train: random crop/flip/jitter/rotation. Eval: resize + center crop."""
-    norm = [T.ToTensor(), T.Normalize(IMAGENET_MEAN, IMAGENET_STD)]
-    if train:
-        return T.Compose([
-            T.RandomResizedCrop(img_size, scale=(0.6, 1.0)),
-            T.RandomHorizontalFlip(),
-            T.ColorJitter(0.2, 0.2, 0.2, 0.05),
-            T.RandomRotation(10),
-            *norm,
-        ])
-    return T.Compose([T.Resize(int(img_size / 0.875)), T.CenterCrop(img_size), *norm])
 
 
 def _probe(path: Path) -> tuple[int, int] | None:

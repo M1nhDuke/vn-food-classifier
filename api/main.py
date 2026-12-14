@@ -20,6 +20,8 @@ load_dotenv()
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_BYTES = 10 * 1024 * 1024
+# A small PNG can decode to gigabytes; cap pixels before decoding (dataset max is ~41 MP).
+MAX_PIXELS = 50_000_000
 
 state: dict[str, Predictor] = {}
 
@@ -77,9 +79,14 @@ async def predict(file: UploadFile = File(...), top_k: int = Query(3, ge=1, le=3
     data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(400, f"File too large. Max size is {MAX_BYTES // (1024 * 1024)} MB.")
+    too_big = f"Image resolution too large. Max is {MAX_PIXELS // 1_000_000} megapixels."
     try:
-        image = Image.open(io.BytesIO(data))
+        image = Image.open(io.BytesIO(data))  # reads the header only
+        if image.width * image.height > MAX_PIXELS:
+            raise HTTPException(400, too_big)
         image.load()
+    except Image.DecompressionBombError:
+        raise HTTPException(400, too_big)
     except (UnidentifiedImageError, OSError):
         raise HTTPException(400, "File is not a valid image or is corrupted.")
 

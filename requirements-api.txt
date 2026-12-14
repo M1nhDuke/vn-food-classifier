@@ -1,0 +1,11 @@
+# Runtime deps of the FastAPI service only (used by the Dockerfile / Render).
+# torch/torchvision are installed first from the CPU index, see Dockerfile.
+timm==1.0.32
+numpy==2.5.4
+pillow==13.0.0
+pyyaml==6.0.4
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
+huggingface-hub==2.6.0

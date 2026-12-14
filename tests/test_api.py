@@ -41,6 +41,15 @@ def test_predict_corrupted_image(client):
     assert r.status_code == 400
 
 
+def test_predict_too_many_pixels(client):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("1", (10_000, 6_000)).save(buf, format="PNG")  # 60 MP, but only a few KB on disk
+    r = client.post("/predict", files={"file": ("bomb.png", buf.getvalue(), "image/png")})
+    assert r.status_code == 400 and "resolution" in r.json()["detail"]
+
+
 def test_predict_too_large(client):
     r = client.post("/predict", files={"file": ("big.png", b"0" * (10 * 1024 * 1024 + 1), "image/png")})
     assert r.status_code == 400 and "too large" in r.json()["detail"]

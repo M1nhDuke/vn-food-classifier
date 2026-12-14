@@ -1,0 +1,29 @@
+# Render Blueprint: two free web services (Dashboard → New → Blueprint → pick this repo).
+services:
+  # FastAPI + model (Docker, CPU). The checkpoint is downloaded from the HF Hub at startup.
+  - type: web
+    name: vn-food-classifier-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MODEL_SOURCE
+        value: hub
+      - key: HF_REPO_ID
+        value: M1nhDuke/vn-food-classifier
+
+  # Streamlit UI (no torch). Free services can't use Render's private network,
+  # so the UI calls the API's public URL.
+  - type: web
+    name: vn-food-classifier-ui
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-ui.txt
+    startCommand: streamlit run app/streamlit_app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true --browser.gatherUsageStats false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.11
+      # Must match the API service's URL shown in the Render dashboard (a suffix is added if the name is taken).
+      - key: API_URL
+        value: https://vn-food-classifier-api.onrender.com
